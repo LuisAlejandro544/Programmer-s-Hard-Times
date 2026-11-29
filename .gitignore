@@ -1,0 +1,14 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+game/rust/target/
+game/godot/.godot/
+game/godot/bin/
+*.apk
+*.keystore
+*.jks

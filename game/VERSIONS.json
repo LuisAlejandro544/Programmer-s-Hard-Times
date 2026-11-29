@@ -1,0 +1,27 @@
+{
+  "godot": {
+    "version": "4.7.2-stable",
+    "releaseDate": "2026-08-18",
+    "source": "https://github.com/godotengine/godot-builds/releases/tag/4.7.2-stable"
+  },
+  "rust": {
+    "version": "1.100.1",
+    "edition": "2024",
+    "releaseDate": "2026-11-27",
+    "targets": [
+      "aarch64-linux-android",
+      "armv7-linux-androideabi",
+      "x86_64-linux-android",
+      "x86_64-unknown-linux-gnu"
+    ]
+  },
+  "lua": {
+    "version": "5.5.1",
+    "releaseDate": "2026-08-03",
+    "source": "https://www.lua.org/ftp/lua-5.5.1.tar.gz"
+  },
+  "crates": {
+    "godot": "0.5.6",
+    "mlua": "0.12.3"
+  }
+}

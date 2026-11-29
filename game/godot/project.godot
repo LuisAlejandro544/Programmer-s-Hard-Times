@@ -1,0 +1,35 @@
+; Archivo principal de configuración de Godot 4.7.2 para "Programmer's Hard Times".
+; Propósito: Configurar formato horizontal móvil (1280x720 landscape), renderizador Mobile,
+; filtros Pixel Art, escena inicial (Menú Principal) y autoloads globales.
+
+config_version=5
+
+[application]
+
+config/name="Programmer's Hard Times"
+config/description="Simulador de desarrollo de videojuegos y servicios web desde un garaje en los años 80."
+run/main_scene="res://scenes/main_menu.tscn"
+config/features=PackedStringArray("4.7", "Mobile")
+
+[autoload]
+
+AudioManager="*res://scripts/autoload/audio_manager.gd"
+GameState="*res://scripts/autoload/game_state.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=0
+
+[input_devices]
+
+pointing/emulate_mouse_from_touch=true
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"

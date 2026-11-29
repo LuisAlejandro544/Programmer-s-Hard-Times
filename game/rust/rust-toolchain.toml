@@ -1,0 +1,11 @@
+# Archivo de configuración de la cadena de herramientas Rust (rustup).
+# Fija la última versión estable verificada (1.100.1) e incluye los targets
+# de Android de 64 bits (arm64-v8a), 32 bits (armeabi-v7a) y pruebas locales.
+[toolchain]
+channel = "1.100.1"
+targets = [
+  "aarch64-linux-android",
+  "armv7-linux-androideabi",
+  "x86_64-linux-android",
+  "x86_64-unknown-linux-gnu"
+]

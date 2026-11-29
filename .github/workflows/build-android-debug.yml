@@ -1,0 +1,61 @@
+# Workflow de GitHub Actions para compilar "Programmer's Hard Times" en Android Debug.
+#
+# Propósito:
+# - Descargar el código del proyecto y todas las dependencias (Rust 1.100.1, Lua 5.5.1 vendored,
+#   cargo-ndk, Android NDK/SDK, Godot 4.7.2-stable y Export Templates).
+# - Compilar la librería nativa Rust+Lua para 64 bits (arm64-v8a) y 32 bits (armeabi-v7a).
+# - Exportar dos APKs Debug separados y subir cada arquitectura como un artifact independiente.
+
+name: Compilar APKs Debug Android (64 y 32 bits)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build-android-debug:
+    name: Compilar Godot + Rust + Lua (arm64 & armeabi-v7a)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar dependencias (Rust, cargo-ndk, Android NDK, Godot 4.7.2 y Templates)
+        env:
+          ANDROID_DEBUG_KEY_ALIAS: ${{ secrets.ANDROID_DEBUG_KEY_ALIAS }}
+          ANDROID_DEBUG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x scripts/*.sh
+          ./scripts/setup_android_deps.sh
+
+      - name: Configurar Keystore de firma Debug desde Secrets
+        env:
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+          ANDROID_DEBUG_KEY_ALIAS: ${{ secrets.ANDROID_DEBUG_KEY_ALIAS }}
+          ANDROID_DEBUG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEYSTORE_PASSWORD }}
+          ANDROID_DEBUG_KEY_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEY_PASSWORD }}
+        run: ./scripts/setup_debug_keystore.sh
+
+      - name: Compilar núcleo Rust + Lua 5.5.1 para 64 bits y 32 bits
+        run: ./scripts/build_rust_android.sh
+
+      - name: Exportar APKs Debug separados (arm64-v8a y armeabi-v7a)
+        run: ./scripts/export_android_apks.sh
+
+      - name: Subir Artifact APK 64 bits (arm64-v8a)
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-debug-arm64-v8a-64bit
+          path: build/apk/ProgrammersHardTimes-arm64-v8a-debug.apk
+          if-no-files-found: error
+
+      - name: Subir Artifact APK 32 bits (armeabi-v7a)
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-debug-armeabi-v7a-32bit
+          path: build/apk/ProgrammersHardTimes-armeabi-v7a-debug.apk
+          if-no-files-found: error

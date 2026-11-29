@@ -1,0 +1,106 @@
+## Menú emergente de acciones al tocar la pantalla del garaje.
+##
+## Propósito:
+## - Ofrecer "Crear Videojuego", "Crear Servicio Web", "Servidores y Costes" e "Historial".
+## - Bloquear con mensaje claro la creación de videojuegos o webs si el jugador aún no
+##   domina un framework/tecnología de esa rama (como se diseñó para aprendizaje futuro).
+class_name ActionMenuPopup
+extends PanelContainer
+
+signal action_chosen(action_id: String)
+signal closed
+
+var _notice_label: Label
+
+func _ready() -> void:
+	theme = ThemeBuilder.build_theme()
+	custom_minimum_size = Vector2(540, 390)
+	add_theme_stylebox_override("panel", ThemeBuilder.make_box(ThemeBuilder.COL_PANEL, ThemeBuilder.COL_AMBER, 12, 2, 22))
+
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 12)
+	add_child(root)
+
+	var header := HBoxContainer.new()
+	root.add_child(header)
+
+	var title := Label.new()
+	title.text = "Acciones del Garaje"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", ThemeBuilder.COL_AMBER)
+	header.add_child(title)
+
+	var close_btn := Button.new()
+	close_btn.text = "Cerrar"
+	close_btn.pressed.connect(func():
+		AudioManager.play_close()
+		closed.emit()
+		queue_free()
+	)
+	header.add_child(close_btn)
+
+	# Botón Crear Videojuego
+	var game_ok := GameState.can_create_game()
+	var game_btn := Button.new()
+	game_btn.text = "Crear Videojuego" if game_ok else "Crear Videojuego (Requiere aprender motor de juegos)"
+	game_btn.custom_minimum_size = Vector2(0, 50)
+	if game_ok:
+		ThemeBuilder.style_primary_button(game_btn)
+	game_btn.pressed.connect(func():
+		if game_ok:
+			AudioManager.play_confirm()
+			action_chosen.emit("create_game")
+			queue_free()
+		else:
+			AudioManager.play_error()
+			_notice_label.text = "Tu especialidad actual es Web. Aprender motores de videojuegos se añadirá más adelante; por ahora crea servicios web."
+	)
+	root.add_child(game_btn)
+
+	# Botón Crear Servicio Web
+	var web_ok := GameState.can_create_web()
+	var web_btn := Button.new()
+	web_btn.text = "Crear Web / Servicio Online" if web_ok else "Crear Web (Requiere aprender tecnología web)"
+	web_btn.custom_minimum_size = Vector2(0, 50)
+	if web_ok:
+		ThemeBuilder.style_primary_button(web_btn)
+	web_btn.pressed.connect(func():
+		if web_ok:
+			AudioManager.play_confirm()
+			action_chosen.emit("create_web")
+			queue_free()
+		else:
+			AudioManager.play_error()
+			_notice_label.text = "Tu especialidad actual es de Videojuegos. Las tecnologías web se podrán aprender más adelante en tu carrera."
+	)
+	root.add_child(web_btn)
+
+	# Botón Servidores y Bases de Datos
+	var srv_btn := Button.new()
+	srv_btn.text = "Servidores, Bases de Datos y Costes"
+	srv_btn.custom_minimum_size = Vector2(0, 46)
+	srv_btn.pressed.connect(func():
+		AudioManager.play_click()
+		action_chosen.emit("servers")
+		queue_free()
+	)
+	root.add_child(srv_btn)
+
+	# Botón Historial / Vender Webs
+	var hist_btn := Button.new()
+	hist_btn.text = "Portafolio y Venta de Webs (%d proyectos)" % GameState.projects_history.size()
+	hist_btn.custom_minimum_size = Vector2(0, 46)
+	hist_btn.pressed.connect(func():
+		AudioManager.play_click()
+		action_chosen.emit("portfolio")
+		queue_free()
+	)
+	root.add_child(hist_btn)
+
+	_notice_label = Label.new()
+	_notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_notice_label.add_theme_font_size_override("font_size", 14)
+	_notice_label.add_theme_color_override("font_color", ThemeBuilder.COL_TEXT_MUTED)
+	_notice_label.text = "Especialidad activa: %s." % GameState.expert_language_name
+	root.add_child(_notice_label)

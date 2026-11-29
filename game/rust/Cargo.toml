@@ -1,0 +1,20 @@
+# Manifiesto de dependencias Rust para la extensión nativa (GDExtension) del juego móvil.
+# Conecta Godot 4.7.2 (crate `godot` 0.5.6) con Lua 5.5.1 embebido (crate `mlua` 0.12.3).
+
+[package]
+name = "mobile_game_core"
+version = "0.1.0"
+edition = "2024"
+description = "Núcleo GDExtension en Rust con soporte embebido de Lua 5.5.1 para Godot 4.7.2."
+
+[lib]
+# cdylib genera la librería dinámica (.so en Android/Linux) que carga Godot vía GDExtension.
+crate-type = ["cdylib"]
+
+[dependencies]
+# Bindings oficiales de godot-rust (gdext) apuntando a la API de Godot 4.7.
+godot = { version = "0.5.6", features = ["api-4-7"] }
+# Bindings de Lua 5.5 compilados de forma estática (vendored) con soporte Serde para tablas <-> structs.
+mlua = { version = "0.12.3", features = ["lua55", "vendored", "serde"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
