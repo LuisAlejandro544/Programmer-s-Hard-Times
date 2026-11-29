@@ -51,10 +51,22 @@ yes | "${SDKMANAGER_BIN}" --sdk_root="${ANDROID_HOME}" --licenses >/dev/null || 
 "${SDKMANAGER_BIN}" --sdk_root="${ANDROID_HOME}" \
   "platform-tools" \
   "platforms;android-35" \
-  "build-tools;35.0.0" \
-  "ndk;27.2.12479018"
+  "build-tools;35.0.0"
 
-export ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/27.2.12479018"
+# Reutilizar el NDK preinstalado si existe (evita advertencias entre ANDROID_NDK_HOME y ANDROID_NDK_ROOT)
+if [ -n "${ANDROID_NDK_ROOT:-}" ] && [ -d "${ANDROID_NDK_ROOT}" ]; then
+  export ANDROID_NDK_HOME="${ANDROID_NDK_ROOT}"
+elif [ -n "${ANDROID_NDK_HOME:-}" ] && [ -d "${ANDROID_NDK_HOME}" ]; then
+  export ANDROID_NDK_ROOT="${ANDROID_NDK_HOME}"
+else
+  LATEST_NDK="$(ls -1 "${ANDROID_HOME}/ndk" 2>/dev/null | sort -V | tail -n 1 || true)"
+  if [ -z "${LATEST_NDK}" ]; then
+    "${SDKMANAGER_BIN}" --sdk_root="${ANDROID_HOME}" "ndk;27.2.12479018"
+    LATEST_NDK="27.2.12479018"
+  fi
+  export ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/${LATEST_NDK}"
+  export ANDROID_NDK_ROOT="${ANDROID_NDK_HOME}"
+fi
 
 echo "==> [2/5] Instalando Rust 1.100.1, targets Android (64/32 bits) y cargo-ndk..."
 if ! command -v rustup >/dev/null 2>&1; then
@@ -105,6 +117,7 @@ if [ -n "${GITHUB_ENV:-}" ]; then
   echo "ANDROID_HOME=${ANDROID_HOME}" >> "${GITHUB_ENV}"
   echo "ANDROID_SDK_ROOT=${ANDROID_HOME}" >> "${GITHUB_ENV}"
   echo "ANDROID_NDK_HOME=${ANDROID_NDK_HOME}" >> "${GITHUB_ENV}"
+  echo "ANDROID_NDK_ROOT=${ANDROID_NDK_ROOT}" >> "${GITHUB_ENV}"
   echo "JAVA_HOME=${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-amd64}" >> "${GITHUB_ENV}"
   echo "${HOME}/.cargo/bin" >> "${GITHUB_PATH}"
 fi

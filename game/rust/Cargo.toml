@@ -18,3 +18,8 @@ godot = { version = "0.5.6", features = ["api-4-7"] }
 mlua = { version = "0.12.3", features = ["lua55", "vendored", "serde"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+
+# En arquitecturas de 32 bits (como Android armeabi-v7a), desactivamos el bypass
+# de RustVariant para usar el marshalling FFI oficial compatible con align(4).
+[target.'cfg(target_pointer_width = "32")'.dependencies]
+godot = { version = "0.5.6", features = ["__variant-ffi-marshal"] }
