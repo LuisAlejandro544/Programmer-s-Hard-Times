@@ -15,6 +15,7 @@ var _design_pts: int = 0
 var _tech_pts: int = 0
 var _polish_pts: int = 0
 var _bugs: int = 0
+var _fixed_bugs: int = 0
 var _tick_idx: int = 0
 var _timer: float = 0.0
 var _ready_to_launch: bool = false
@@ -158,7 +159,9 @@ func _on_fix_bug() -> void:
 	if _bugs <= 0:
 		return
 	var fix_power := 1 + int(GameState.stats.get("bugfix", 6)) / 18
+	var before := _bugs
 	_bugs = maxi(0, _bugs - fix_power)
+	_fixed_bugs += (before - _bugs)
 	AudioManager.play_bug_fix()
 	_refresh_bugs_ui()
 
@@ -169,6 +172,7 @@ func _on_launch() -> void:
 		"design_pts": _design_pts,
 		"tech_pts": _tech_pts,
 		"polish_pts": _polish_pts,
-		"unfixed_bugs": _bugs
+		"unfixed_bugs": _bugs,
+		"fixed_bugs": _fixed_bugs
 	})
 	queue_free()

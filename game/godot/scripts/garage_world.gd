@@ -8,6 +8,9 @@
 ## - Orquestar el asistente de proyectos, el panel de desarrollo/bugs y las críticas.
 extends Control
 
+const ResearchPopupScript := preload("res://scripts/ui/research_popup.gd")
+const CompetitorsPopupScript := preload("res://scripts/ui/competitors_popup.gd")
+
 var _garage_tex: TextureRect
 var _char_sprite: TextureRect
 var _capital_lbl: Label
@@ -44,9 +47,7 @@ func _process(delta: float) -> void:
 		if _week_timer >= 1.6:
 			_week_timer = 0.0
 			var rep := GameState.advance_weeks(1)
-			if bool(rep.get("month_closed", false)):
-				var net := int(rep.get("web_income", 0)) - int(rep.get("upkeep", 0))
-				_show_toast("Cierre de mes: balance %s$%d" % ["+" if net >= 0 else "", net])
+			_handle_advance_notifications(rep)
 			_refresh_hud()
 
 func _build_ui() -> void:
@@ -244,6 +245,13 @@ func _handle_action_deferred(action_id: String) -> void:
 			wiz.setup("web")
 			wiz.project_started.connect(_start_project_dev)
 			_show_modal(wiz)
+		"research":
+			var rp := ResearchPopupScript.new()
+			rp.updated.connect(func(): _refresh_hud(); _refresh_pixel_world())
+			_show_modal(rp)
+		"competitors":
+			var cp := CompetitorsPopupScript.new()
+			_show_modal(cp)
 		"servers":
 			var sp := ServersPortfolioPopup.new()
 			sp.setup("servers")
@@ -275,15 +283,18 @@ func _on_dev_finished(summary: Dictionary) -> void:
 	var mode := str(cfg.get("mode", "game"))
 	var sliders: Array = cfg.get("sliders", [6, 6, 6, 6])
 
+	var fw_id := str(cfg.get("framework_id", ""))
 	var payload := {
-		"framework_id": str(cfg.get("framework_id", "")),
-		"stack_id": str(cfg.get("framework_id", "")),
+		"framework_id": fw_id,
+		"stack_id": fw_id,
 		"platform_id": str(cfg.get("platform_or_server_id", "commobox_64")),
 		"server_id": str(cfg.get("platform_or_server_id", "garage_local")),
 		"genre_id": str(cfg.get("category_id", "")),
 		"category_id": str(cfg.get("category_id", "")),
 		"topic_id": str(cfg.get("topic_id", "")),
 		"unfixed_bugs": int(summary.get("unfixed_bugs", 0)),
+		"fixed_bugs": int(summary.get("fixed_bugs", 0)),
+		"equipped_techs": GameState.get_equipped_techs(fw_id),
 		"stats": GameState.stats
 	}
 
@@ -309,10 +320,26 @@ func _on_dev_finished(summary: Dictionary) -> void:
 	res_popup.setup(mode, cfg, eval_dict)
 	_show_modal(res_popup)
 
+func _handle_advance_notifications(rep: Dictionary) -> void:
+	var new_plats: Array = rep.get("new_platforms", [])
+	if not new_plats.is_empty():
+		var p: Dictionary = new_plats[0]
+		_show_toast("¡Nuevo hardware (%d): %s disponible!" % [int(p.get("release_year", GameState.year)), str(p.get("name", ""))])
+		return
+	var comp_rels: Array = rep.get("competitor_releases", [])
+	if not comp_rels.is_empty():
+		var r: Dictionary = comp_rels[0]
+		var rel: Dictionary = r.get("release", {})
+		_show_toast("%s lanzó \"%s\" (★ %.1f)" % [str(r.get("company_name", "")), str(rel.get("title", "")), float(rel.get("stars", 5.0))])
+		return
+	if bool(rep.get("month_closed", false)):
+		var net := int(rep.get("web_income", 0)) - int(rep.get("upkeep", 0))
+		_show_toast("Cierre de mes: balance %s$%d" % ["+" if net >= 0 else "", net])
+
 func _show_toast(msg: String) -> void:
 	_toast_lbl.text = msg
 	_toast_lbl.visible = true
-	get_tree().create_timer(2.6).timeout.connect(func():
+	get_tree().create_timer(2.8).timeout.connect(func():
 		if is_instance_valid(_toast_lbl):
 			_toast_lbl.visible = false
 	)

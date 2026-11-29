@@ -46,6 +46,7 @@ func _build_ui() -> void:
 	header.add_child(close_btn)
 
 	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(scroll)
 
@@ -123,7 +124,16 @@ func _refresh_content() -> void:
 				_content_box.add_child(card)
 
 				var row := HBoxContainer.new()
+				row.add_theme_constant_override("separation", 10)
 				card.add_child(row)
+
+				var wlogo := TextureRect.new()
+				wlogo.custom_minimum_size = Vector2(36, 36)
+				wlogo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				wlogo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				wlogo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				wlogo.texture = GameState.get_logo_texture(str(w.get("logo_id", "weblogo_globe")))
+				row.add_child(wlogo)
 
 				var lbl := Label.new()
 				lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -164,6 +174,19 @@ func _refresh_content() -> void:
 				var item := PanelContainer.new()
 				item.add_theme_stylebox_override("panel", ThemeBuilder.make_box(ThemeBuilder.COL_PANEL_DARK, ThemeBuilder.COL_BORDER, 6, 1, 10))
 				_content_box.add_child(item)
+				var hrow := HBoxContainer.new()
+				hrow.add_theme_constant_override("separation", 10)
+				item.add_child(hrow)
+
+				var plogo := TextureRect.new()
+				plogo.custom_minimum_size = Vector2(28, 28)
+				plogo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				plogo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				plogo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				var def_logo := "fw_spritecore" if str(p.get("mode", "")) == "game" else "weblogo_globe"
+				plogo.texture = GameState.get_logo_texture(str(p.get("logo_id", def_logo)))
+				hrow.add_child(plogo)
+
 				var l := Label.new()
 				var kind := "Juego" if str(p.get("mode", "")) == "game" else "Web"
 				l.text = "[%s] %s · %s / %s · ★ %.1f/10 · %s" % [
@@ -174,4 +197,4 @@ func _refresh_content() -> void:
 					float(p.get("stars", 0.0)),
 					str(p.get("date", ""))
 				]
-				item.add_child(l)
+				hrow.add_child(l)

@@ -5,6 +5,7 @@
 ## - Asignar los puntos iniciales en 7 atributos (Diseño, Programación, Velocidad,
 ##   Investigación, Arreglo de bugs, Sistemas y Producto), con tope máximo de 50 por atributo.
 ## - Elegir el lenguaje de programación experto (determina si inicia creando videojuegos o webs).
+## - Usar contenedores con scroll para garantizar lectura cómoda sin superposiciones al escalar la UI.
 extends Control
 
 const STAT_DEFS := [
@@ -77,14 +78,14 @@ func _build_ui() -> void:
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 24)
-	margin.add_theme_constant_override("margin_right", 24)
-	margin.add_theme_constant_override("margin_top", 18)
-	margin.add_theme_constant_override("margin_bottom", 18)
+	margin.add_theme_constant_override("margin_left", 20)
+	margin.add_theme_constant_override("margin_right", 20)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_bottom", 14)
 	add_child(margin)
 
 	var main_vbox := VBoxContainer.new()
-	main_vbox.add_theme_constant_override("separation", 14)
+	main_vbox.add_theme_constant_override("separation", 12)
 	margin.add_child(main_vbox)
 
 	# Encabezado
@@ -102,7 +103,7 @@ func _build_ui() -> void:
 	var title := Label.new()
 	title.text = "  Crear Programador · Año 1984"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_font_size_override("font_size", 22)
 	title.add_theme_color_override("font_color", ThemeBuilder.COL_AMBER)
 	header.add_child(title)
 
@@ -115,24 +116,32 @@ func _build_ui() -> void:
 	# Cuerpo dividido en dos columnas (horizontal)
 	var columns := HBoxContainer.new()
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	columns.add_theme_constant_override("separation", 20)
+	columns.add_theme_constant_override("separation", 18)
 	main_vbox.add_child(columns)
 
-	# COLUMNA IZQUIERDA: Apariencia y Lenguaje Experto
+	# COLUMNA IZQUIERDA: Apariencia y Lenguaje Experto (con ScrollContainer interno)
 	var left_panel := PanelContainer.new()
 	left_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	columns.add_child(left_panel)
 
+	var left_scroll := ScrollContainer.new()
+	left_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	left_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_panel.add_child(left_scroll)
+
 	var left_vbox := VBoxContainer.new()
+	left_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left_vbox.add_theme_constant_override("separation", 10)
-	left_panel.add_child(left_vbox)
+	left_scroll.add_child(left_vbox)
 
 	var top_profile := HBoxContainer.new()
-	top_profile.add_theme_constant_override("separation", 16)
+	top_profile.add_theme_constant_override("separation", 14)
 	left_vbox.add_child(top_profile)
 
 	var sprite_box := PanelContainer.new()
-	sprite_box.custom_minimum_size = Vector2(128, 128)
+	sprite_box.custom_minimum_size = Vector2(118, 118)
 	sprite_box.add_theme_stylebox_override("panel", ThemeBuilder.make_box(ThemeBuilder.COL_BG_DEEP, ThemeBuilder.COL_AMBER, 10, 2, 10))
 	top_profile.add_child(sprite_box)
 
@@ -144,7 +153,7 @@ func _build_ui() -> void:
 
 	var identity_vbox := VBoxContainer.new()
 	identity_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	identity_vbox.add_theme_constant_override("separation", 8)
+	identity_vbox.add_theme_constant_override("separation", 6)
 	top_profile.add_child(identity_vbox)
 
 	var name_lbl := Label.new()
@@ -189,12 +198,14 @@ func _build_ui() -> void:
 	left_vbox.add_child(_make_cycle_row("Camisa", "shirt_color", SHIRT_NAMES))
 	left_vbox.add_child(_make_cycle_row("Accesorio", "accessory", ACCESSORY_NAMES))
 
-	# COLUMNA DERECHA: 7 Atributos (Máx 50)
+	# COLUMNA DERECHA: 7 Atributos en ScrollContainer + barra inferior fija sin solapamientos
 	var right_panel := PanelContainer.new()
 	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	columns.add_child(right_panel)
 
 	var right_vbox := VBoxContainer.new()
+	right_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right_vbox.add_theme_constant_override("separation", 10)
 	right_panel.add_child(right_vbox)
 
@@ -212,11 +223,22 @@ func _build_ui() -> void:
 	_points_label.add_theme_font_size_override("font_size", 17)
 	stat_header.add_child(_points_label)
 
+	var stats_scroll := ScrollContainer.new()
+	stats_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	stats_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stats_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_vbox.add_child(stats_scroll)
+
+	var stats_list := VBoxContainer.new()
+	stats_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stats_list.add_theme_constant_override("separation", 8)
+	stats_scroll.add_child(stats_list)
+
 	for s in STAT_DEFS:
 		var key: String = s["key"]
 		var row := VBoxContainer.new()
 		row.add_theme_constant_override("separation", 2)
-		right_vbox.add_child(row)
+		stats_list.add_child(row)
 
 		var top_r := HBoxContainer.new()
 		top_r.add_theme_constant_override("separation", 8)
@@ -229,7 +251,7 @@ func _build_ui() -> void:
 
 		var minus_btn := Button.new()
 		minus_btn.text = "-"
-		minus_btn.custom_minimum_size = Vector2(36, 30)
+		minus_btn.custom_minimum_size = Vector2(38, 32)
 		minus_btn.pressed.connect(_adjust_stat.bind(key, -1))
 		top_r.add_child(minus_btn)
 
@@ -244,21 +266,25 @@ func _build_ui() -> void:
 
 		var plus_btn := Button.new()
 		plus_btn.text = "+"
-		plus_btn.custom_minimum_size = Vector2(36, 30)
+		plus_btn.custom_minimum_size = Vector2(38, 32)
 		plus_btn.pressed.connect(_adjust_stat.bind(key, 1))
 		top_r.add_child(plus_btn)
 
 		var val_lbl := Label.new()
-		val_lbl.custom_minimum_size = Vector2(56, 0)
+		val_lbl.custom_minimum_size = Vector2(58, 0)
 		val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		top_r.add_child(val_lbl)
 		_stat_val_labels[key] = val_lbl
 
 		var desc := Label.new()
 		desc.text = s["desc"]
-		desc.add_theme_font_size_override("font_size", 12)
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc.add_theme_font_size_override("font_size", 13)
 		desc.add_theme_color_override("font_color", ThemeBuilder.COL_TEXT_MUTED)
 		row.add_child(desc)
+
+	var sep := HSeparator.new()
+	right_vbox.add_child(sep)
 
 	var bottom_row := HBoxContainer.new()
 	bottom_row.add_theme_constant_override("separation", 12)
@@ -266,12 +292,13 @@ func _build_ui() -> void:
 
 	_error_label = Label.new()
 	_error_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_error_label.add_theme_color_override("font_color", ThemeBuilder.COL_ALERT)
 	bottom_row.add_child(_error_label)
 
 	var confirm_btn := Button.new()
 	confirm_btn.text = "Comenzar en el Garaje →"
-	confirm_btn.custom_minimum_size = Vector2(260, 48)
+	confirm_btn.custom_minimum_size = Vector2(250, 46)
 	ThemeBuilder.style_primary_button(confirm_btn)
 	confirm_btn.pressed.connect(_on_confirm)
 	bottom_row.add_child(confirm_btn)
@@ -282,7 +309,7 @@ func _make_cycle_row(title_txt: String, key: String, options: Array) -> HBoxCont
 
 	var lbl := Label.new()
 	lbl.text = title_txt
-	lbl.custom_minimum_size = Vector2(130, 0)
+	lbl.custom_minimum_size = Vector2(128, 0)
 	row.add_child(lbl)
 
 	var val_lbl := Label.new()

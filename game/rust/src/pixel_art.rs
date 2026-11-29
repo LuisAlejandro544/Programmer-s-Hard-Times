@@ -433,4 +433,11 @@ impl PixelSpriteFactory {
         let bytes = build_bug_rgba(frame.max(0) as usize);
         PackedByteArray::from(bytes.as_slice())
     }
+
+    /// Genera un logo Pixel Art 24x24 (RGBA8) para empresas, motores, plataformas o sitios web.
+    #[func]
+    pub fn generate_logo_bytes(&self, logo_id: GString) -> PackedByteArray {
+        let bytes = crate::pixel_logos::build_logo_rgba(&logo_id.to_string());
+        PackedByteArray::from(bytes.as_slice())
+    }
 }

@@ -14,6 +14,9 @@ pub const MAX_STAT_CAP: i32 = 50;
 pub const INITIAL_STAT_BASE: i32 = 3;
 pub const INITIAL_STAT_POOL: i32 = 24;
 
+const EMBEDDED_CATALOG_LUA: &str = include_str!("../../godot/lua/catalog_1980s.lua");
+const EMBEDDED_RULES_LUA: &str = include_str!("../../godot/lua/simulation_rules.lua");
+
 #[derive(GodotClass)]
 #[class(base=Node)]
 pub struct SimulationCore {
@@ -24,21 +27,31 @@ pub struct SimulationCore {
 #[godot_api]
 impl INode for SimulationCore {
     fn init(base: Base<Node>) -> Self {
-        let lua = LuaRuntime::new().ok();
+        let mut lua = LuaRuntime::new().ok();
+        if let Some(rt) = lua.as_mut() {
+            if let Err(err) = rt.load_scripts(EMBEDDED_CATALOG_LUA, EMBEDDED_RULES_LUA) {
+                godot_error!("[SimulationCore] Error precargando Lua embebido: {}", err);
+            }
+        }
         Self { base, lua }
     }
 }
 
 #[godot_api]
 impl SimulationCore {
-    /// Carga los scripts Lua desde cadenas leídas por Godot (`FileAccess`).
+    /// Carga los scripts Lua desde cadenas leídas por Godot (`FileAccess`), o usa los embebidos como respaldo.
     #[func]
     pub fn load_lua_scripts(&mut self, catalog_src: GString, rules_src: GString) -> bool {
         if self.lua.is_none() {
             self.lua = LuaRuntime::new().ok();
         }
+        let cat_str = catalog_src.to_string();
+        let rules_str = rules_src.to_string();
+        let cat = if cat_str.trim().is_empty() { EMBEDDED_CATALOG_LUA } else { &cat_str };
+        let rules = if rules_str.trim().is_empty() { EMBEDDED_RULES_LUA } else { &rules_str };
+
         if let Some(rt) = self.lua.as_mut() {
-            match rt.load_scripts(&catalog_src.to_string(), &rules_src.to_string()) {
+            match rt.load_scripts(cat, rules) {
                 Ok(()) => true,
                 Err(err) => {
                     godot_error!("[SimulationCore] {}", err);
@@ -155,6 +168,21 @@ impl SimulationCore {
         }
     }
 
+    /// Ejecuta cualquier función de simulación Lua (ej. `estimate_game_footprint`, `simulate_competitors_step`).
+    #[func]
+    pub fn call_lua_rule_json(&self, fn_name: GString, payload_json: GString) -> GString {
+        match self.lua.as_ref() {
+            Some(rt) => match rt.call_eval_fn(&fn_name.to_string(), &payload_json.to_string()) {
+                Ok(json) => GString::from(&json),
+                Err(err) => {
+                    godot_error!("[SimulationCore] {}", err);
+                    GString::from("{\"error\":\"lua_rule_failed\"}")
+                }
+            },
+            None => GString::from("{\"error\":\"no_lua\"}"),
+        }
+    }
+
     /// Devuelve la versión embebida de Lua compilada en el núcleo Rust.
     #[func]
     pub fn get_lua_version(&self) -> GString {
@@ -177,7 +205,9 @@ mod tests {
 
         let cat_json = rt.get_catalog_json().expect("Catálogo debe serializarse");
         assert!(cat_json.contains("CommoBox 64"));
-        assert!(cat_json.contains("Ensamblador 6502"));
+        assert!(cat_json.contains("ForjaBit Interactiva"));
+        assert!(cat_json.contains("ScummScript 87"));
+        assert!(cat_json.contains("ram_common_kb"));
 
         // Juego bien equilibrado (Estrategia + Espacio + sliders ideales + 0 bugs)
         let good_game = r#"{
@@ -190,34 +220,42 @@ mod tests {
             "slider_sound_art": 3,
             "slider_polish": 5,
             "unfixed_bugs": 0,
-            "stats": { "design": 14, "programming": 14, "systems": 10, "product": 8, "research": 8 }
+            "fixed_bugs": 3,
+            "equipped_techs": ["tech_rle_compress"],
+            "stats": { "design": 14, "programming": 14, "systems": 12, "product": 8, "research": 8 }
         }"#;
 
-        // Juego mal equilibrado (Carreras + Aventura + sliders opuestos + 6 bugs)
-        let bad_game = r#"{
+        // Juego mal equilibrado y pesado para CommoBox 64 (Irreal Engine en máquina 8-bit)
+        let heavy_bad_game = r#"{
             "genre_id": "aventura",
             "topic_id": "carreras",
             "platform_id": "commobox_64",
-            "framework_id": "rasterkit_80",
+            "framework_id": "irreal_98",
             "slider_design": 2,
             "slider_tech": 10,
-            "slider_sound_art": 2,
-            "slider_polish": 10,
+            "slider_sound_art": 10,
+            "slider_polish": 2,
             "unfixed_bugs": 6,
+            "fixed_bugs": 0,
+            "equipped_techs": ["tech_cd_audio"],
             "stats": { "design": 4, "programming": 4, "systems": 4, "product": 4, "research": 4 }
         }"#;
 
         let good_res: serde_json::Value =
             serde_json::from_str(&rt.call_eval_fn("evaluate_game", good_game).unwrap()).unwrap();
         let bad_res: serde_json::Value =
-            serde_json::from_str(&rt.call_eval_fn("evaluate_game", bad_game).unwrap()).unwrap();
+            serde_json::from_str(&rt.call_eval_fn("evaluate_game", heavy_bad_game).unwrap()).unwrap();
 
         let good_stars = good_res["average_stars"].as_f64().unwrap();
         let bad_stars = bad_res["average_stars"].as_f64().unwrap();
 
         assert!(good_stars >= 6.5 && good_stars <= 10.0, "good_stars={good_stars}");
-        assert!(bad_stars >= 1.0 && bad_stars < good_stars - 2.0, "bad_stars={bad_stars}");
+        assert!(bad_stars >= 1.0 && bad_stars < good_stars - 2.5, "bad_stars={bad_stars}");
         assert_eq!(good_res["critics"].as_array().unwrap().len(), 4);
+        assert_eq!(good_res["footprint"]["fits_common_ram"].as_bool().unwrap(), true);
+        assert_eq!(bad_res["footprint"]["fits_max_ram"].as_bool().unwrap(), false);
+        assert!(good_res["stat_xp_gains"]["design"].as_f64().unwrap() > 0.1);
+        assert!(good_res["stat_xp_gains"]["bugfix"].as_f64().unwrap() > 0.1);
 
         // Evaluación Web
         let web_payload = r#"{
@@ -230,16 +268,32 @@ mod tests {
             "slider_security": 8,
             "slider_perf": 4,
             "unfixed_bugs": 0,
-            "stats": { "design": 10, "programming": 12, "systems": 14, "product": 8 }
+            "fixed_bugs": 2,
+            "equipped_techs": ["wtech_static_cache"],
+            "stats": { "design": 10, "programming": 12, "systems": 14, "product": 8, "research": 8 }
         }"#;
         let web_res: serde_json::Value =
             serde_json::from_str(&rt.call_eval_fn("evaluate_web", web_payload).unwrap()).unwrap();
         assert!(web_res["average_stars"].as_f64().unwrap() >= 6.0);
         assert!(web_res["buyout_price"].as_i64().unwrap() > 400);
+        assert!(web_res["stat_xp_gains"]["systems"].as_f64().unwrap() > 0.1);
+
+        // Competidores: lanzamientos y capital estimado distinto al real
+        let comp_payload = r#"{ "year": 1986, "weeks_passed": 12, "competitors": [] }"#;
+        let comp_res: serde_json::Value =
+            serde_json::from_str(&rt.call_eval_fn("simulate_competitors_step", comp_payload).unwrap()).unwrap();
+        let comps = comp_res["competitors"].as_array().unwrap();
+        assert!(!comps.is_empty());
+        assert!(!comp_res["new_releases"].as_array().unwrap().is_empty());
+        for c in comps {
+            let real_c = c["real_capital"].as_i64().unwrap();
+            let est_c = c["estimated_capital"].as_i64().unwrap();
+            assert_ne!(real_c, est_c, "El capital estimado no debe ser idéntico al real");
+        }
     }
 
     #[test]
-    fn pixel_buffers_have_expected_rgba_sizes() {
+    fn pixel_buffers_and_logos_have_expected_rgba_sizes() {
         let ch = crate::pixel_art::build_character_rgba(0, 1, 2, 3, 1, 1);
         assert_eq!(ch.len(), 32 * 32 * 4);
 
@@ -251,5 +305,22 @@ mod tests {
 
         let bug = crate::pixel_art::build_bug_rgba(0);
         assert_eq!(bug.len(), 16 * 16 * 4);
+
+        for logo_id in [
+            "comp_bitforge",
+            "comp_starline",
+            "comp_nexored",
+            "fw_spritecore",
+            "fw_scummscript",
+            "fw_irreal",
+            "plat_commobox64",
+            "plat_pc486",
+            "weblogo_globe",
+            "weblogo_shop",
+            "unknown_fallback",
+        ] {
+            let logo = crate::pixel_logos::build_logo_rgba(logo_id);
+            assert_eq!(logo.len(), 24 * 24 * 4, "Logo {logo_id} tamaño inválido");
+        }
     }
 }

@@ -9,6 +9,7 @@ use godot::prelude::*;
 
 pub mod lua_bridge;
 pub mod pixel_art;
+pub mod pixel_logos;
 pub mod simulation;
 
 struct ProgrammersHardTimesExtension;
