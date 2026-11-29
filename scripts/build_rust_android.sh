@@ -46,8 +46,8 @@ for path_str in glob.glob(str(cargo_home / "index.crates.io-*" / "godot-core-0.5
         print(f"Patched 32-bit variant-ffi-marshal guard in {p}")
 PY
 
-echo "==> Ejecutando tests unitarios de Rust + Lua 5.5.1..."
-(cd "${RUST_DIR}" && cargo test)
+echo "==> Ejecutando tests unitarios de Rust + Lua 5.5.1 y compilando librería host..."
+(cd "${RUST_DIR}" && cargo test && cargo build)
 
 mkdir -p "${OUT_ANDROID_DIR}/arm64-v8a" "${OUT_ANDROID_DIR}/armeabi-v7a"
 
